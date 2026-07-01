@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Qashio — React prototype: OCR auto-capture + mismatch chip</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.2.0/tabler-icons.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<style>
+  :root{
+    --gold:#AC9369; --gold-dark:#867352; --gold-light:#F9F6EF;
+    --ink:#2E2F32; --ink-2:#636576; --hint:#9B9DA8;
+    --bg:#F4F3EF; --paper:#FFFFFF; --divider:#8D8F9926; --divider-strong:#8D8F9940;
+    --beige-subtle:#FAF9F8; --beige-medium:#EEEDEA; --beige-strong:#E6E5E0; --hover:#F3F0E8;
+    --success:#007A5D; --success-light:#EAF6F2;
+    --error:#D90000; --warning:#856C31; --warning-light:#FEF9EE; --warning-border:#E7D7AE;
+    --info:#1E7396; --info-light:#EDF7FB; --info-border:#BFDDEA;
+  }
+  *{box-sizing:border-box;}
+  body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);margin:0;font-size:14px;line-height:1.5;}
+  .hintbar{max-width:1380px;margin:1.4rem auto .6rem;padding:0 1.5rem;font-size:12.5px;color:var(--ink-2);}
+  .hintbar b{font-weight:600;color:var(--ink);}
+  .app{display:flex;max-width:1380px;margin:.6rem auto 2.5rem;background:var(--paper);border:1px solid var(--divider-strong);border-radius:14px;overflow:hidden;box-shadow:0 4px 24px rgba(33,33,36,.06);}
+  .sidebar{width:248px;flex:0 0 248px;background:var(--paper);border-right:1px solid var(--divider);padding:22px 14px;}
+  .logo{font-size:24px;font-weight:600;letter-spacing:-.02em;padding:4px 10px 22px;}
+  .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px;margin-bottom:2px;cursor:pointer;}
+  .nav a i{font-size:19px;color:var(--ink-2);}
+  .nav a.active{background:#2E2F32;color:#fff;}
+  .nav a.active i{color:#fff;}
+  .nav a .badge{margin-left:auto;font-size:11px;background:var(--beige-strong);color:var(--ink-2);border-radius:20px;padding:1px 7px;}
+  .nav a .tag{margin-left:auto;font-size:10px;background:var(--info-light);color:var(--info);border-radius:5px;padding:2px 6px;}
+  .nav .grp{font-size:11px;color:var(--hint);text-transform:uppercase;letter-spacing:.07em;padding:18px 12px 6px;}
+  .main{flex:1;min-width:0;background:var(--bg);padding:18px 26px 30px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  .back{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:500;}
+  .icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-strong);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--ink-2);cursor:pointer;}
+  .row{display:flex;gap:22px;align-items:stretch;}
+  .card{background:var(--paper);border:1px solid var(--divider-strong);border-radius:14px;padding:26px 28px;margin-bottom:22px;}
+  .col-left{flex:1.65;min-width:0;}.col-right{flex:1;min-width:0;}
+  .sec-title{font-size:17px;font-weight:600;}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:3px 11px;border-radius:8px;line-height:1.6;}
+  .chip-success{background:var(--success-light);color:var(--success);}
+  .chip-warning{background:var(--warning-light);color:var(--warning);border:1px solid var(--warning-border);}
+  .chip-info{background:var(--info-light);color:var(--info);}
+  .amount{font-size:28px;font-weight:600;letter-spacing:-.01em;}
+  .subhead{font-size:14px;color:var(--ink-2);margin-top:7px;}
+  .divider{height:1px;background:var(--divider-strong);border:0;margin:22px 0;}
+  .fields{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px;}
+  .field .lbl{font-size:14px;color:var(--ink-2);margin-bottom:9px;}
+  .field .val{font-size:15px;font-weight:500;}
+  .field .help{font-size:13px;color:var(--ink-2);font-weight:400;margin-top:3px;}
+  .copy{color:var(--hint);font-size:14px;margin-left:7px;vertical-align:-2px;cursor:pointer;}
+  .receipt-thumb{width:62px;height:62px;border-radius:9px;border:1px solid var(--divider-strong);display:flex;align-items:center;justify-content:center;background:var(--beige-medium);color:var(--hint);font-size:22px;cursor:pointer;}
+  .li-head{display:flex;align-items:center;justify-content:space-between;cursor:pointer;}
+  .li-actions{display:flex;align-items:center;gap:14px;}
+  .btn{font-family:inherit;border-radius:9px;font-size:14px;font-weight:600;padding:10px 18px;cursor:pointer;border:1px solid transparent;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;}
+  .btn-primary{background:var(--gold);color:#fff;}.btn-primary:hover{background:var(--gold-dark);}
+  .btn-outline{background:#fff;border-color:#D3D1C9;color:var(--ink);}.btn-outline:hover{background:var(--hover);}
+  .btn-ghost-gold{background:#fff;border:1px solid var(--gold);color:var(--gold-dark);}.btn-ghost-gold:hover{background:var(--gold-light);}
+  .alert{display:flex;align-items:center;gap:14px;background:var(--info-light);border:1px solid var(--info-border);border-radius:12px;padding:15px 18px;margin-top:18px;}
+  .alert .ico{width:36px;height:36px;border-radius:9px;background:#fff;border:1px solid var(--info-border);display:flex;align-items:center;justify-content:center;color:var(--info);font-size:19px;flex:0 0 auto;}
+  .alert h4{margin:0 0 2px;font-size:14.5px;font-weight:600;color:var(--info);}
+  .alert p{margin:0;font-size:13.5px;color:#2c5a70;}
+  table{width:100%;border-collapse:collapse;margin-top:18px;}
+  thead th{text-align:left;font-size:13px;font-weight:500;color:var(--ink-2);padding:12px 14px;background:var(--beige-subtle);border-bottom:1px solid var(--divider-strong);white-space:nowrap;}
+  thead th i{font-size:14px;color:var(--hint);margin-left:6px;vertical-align:-2px;}
+  tbody td{font-size:14px;padding:14px;border-bottom:1px solid var(--divider);}
+  td.amt{color:var(--ink-2);white-space:nowrap;}
+  .seg-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--divider-strong);border-radius:8px;padding:5px 9px;font-size:13px;margin-right:8px;}
+  .seg-chip i{font-size:14px;color:var(--ink-2);}
+  .li-empty{margin-top:14px;border:1px dashed var(--beige-strong);border-radius:10px;padding:18px;text-align:center;color:var(--hint);font-size:13px;}
+  .scrim{position:fixed;inset:0;background:rgba(33,33,36,.45);z-index:50;}
+  .overlay{position:fixed;inset:0;background:var(--paper);display:flex;z-index:51;}
+  .pane-receipt{flex:0 0 44%;border-right:1px solid var(--divider-strong);display:flex;flex-direction:column;min-width:0;}
+  .pane-head{padding:18px 24px;font-size:17px;font-weight:600;border-bottom:1px solid var(--divider);}
+  .receipt-stage{flex:1;display:flex;align-items:center;justify-content:center;background:#33363b;padding:26px;overflow:auto;}
+  .paper-receipt{width:240px;background:#fff;border-radius:4px;padding:18px 16px;font-family:'Courier New',monospace;font-size:11px;color:#333;box-shadow:0 8px 30px rgba(0,0,0,.4);transform:rotate(-1.5deg);}
+  .paper-receipt .r-b{font-weight:700;font-size:14px;letter-spacing:.04em;text-align:center;}
+  .paper-receipt .r-c{text-align:center;}
+  .paper-receipt hr{border:0;border-top:1px dashed #aaa;margin:8px 0;}
+  .paper-receipt .r-row{display:flex;justify-content:space-between;gap:8px;}
+  .thumbs{display:flex;gap:10px;padding:14px 24px;border-top:1px solid var(--divider);}
+  .thumbs .t{width:54px;height:54px;border-radius:8px;border:1px solid var(--divider-strong);background:var(--beige-medium);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--hint);}
+  .thumbs .t.sel{border:2px solid var(--gold);}
+  .pane-form{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .form-head{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--divider);}
+  .form-head h3{margin:0;font-size:18px;font-weight:600;}
+  .rem{text-align:right;}.rem .k{font-size:13px;color:var(--ink-2);}.rem .v{font-size:15px;font-weight:600;}
+  .form-scroll{flex:1;overflow:auto;}
+  .item-card{border:1px solid var(--beige-strong);border-radius:12px;padding:20px;margin-bottom:18px;background:var(--beige-subtle);}
+  .ic-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+  .ic-head .t{font-size:15px;font-weight:600;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;}
+  .fi label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);margin-bottom:7px;}
+  input.ctl,select.ctl{width:100%;border:1px solid #D3D1C9;border-radius:9px;background:#fff;padding:0 13px;font-size:14px;height:44px;font-family:inherit;color:var(--ink);}
+  input.ctl:focus,select.ctl:focus{outline:none;border-color:var(--gold);}
+  .ctl.filled{border-color:var(--gold);}
+  .ctl.warn{border-color:var(--warning);}
+  .seg-title{font-size:15px;font-weight:600;margin:20px 0 14px;}
+  .add-item{width:100%;border:1px solid var(--divider-strong);background:#fff;color:var(--ink);border-radius:10px;padding:13px;font-weight:600;font-size:14px;cursor:pointer;}
+  .add-item:hover{background:var(--hover);}
+  .form-foot{display:flex;justify-content:flex-end;gap:14px;border-top:1px solid var(--divider);padding:16px 24px;}
+  .icbtn{cursor:pointer;color:var(--hint);font-size:18px;}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#2E2F32;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:80;}
+  .modal-scrim{position:fixed;inset:0;background:rgba(33,33,36,.45);z-index:70;display:flex;align-items:center;justify-content:center;}
+  .modal{background:#fff;border-radius:14px;max-width:420px;width:90%;padding:24px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useMemo, useEffect } = React;
+
+const TXN_AMOUNT = 130.00;
+const CURRENCY = "AED";
+const RECEIPT_TOTAL = 100.00;
+const CATEGORIES = ["Undefined","Food & Beverage / Meals","Electronics & Computer","Groceries","Office Supplies","Fuel & Service Stations","Travel","Utilities"];
+const OCR_ITEMS = [
+  { name:"Fresh chicken 1kg", amount:30, cat:"Food & Beverage / Meals", suggested:true },
+  { name:'Laptop 14"',        amount:70, cat:"Electronics & Computer",  suggested:true },
+];
+const money = n => (Math.round(n*100)/100).toFixed(2);
+
+function Sidebar(){
+  const items = [
+    ["ti-home","Home"],["ti-arrows-left-right","Transactions",true],["ti-credit-card","Cards"],
+    ["ti-stamp","Approval Requests",false,"1"],["ti-chart-bar","Analytics",false,null,"New"],
+  ];
+  const accounts=[["ti-building-bank","Pool Accounts"],["ti-sitemap","Subsidiary Account"]];
+  const solutions=[["ti-gift","Qashio Points"],["ti-plane","Corporate Travel"],["ti-link","Payment Links"]];
+  const setup=[["ti-users","Users"],["ti-clipboard-check","Approval Policies"],["ti-layout-grid","Segments"]];
+  const A = ([icon,label,active,badge,tag]) => (
+    <a className={active?"active":""} key={label}><i className={"ti "+icon}></i> {label}
+      {badge && <span className="badge">{badge}</span>}
+      {tag && <span className="tag">{tag}</span>}
+    </a>
+  );
+  return (
+    <aside className="sidebar">
+      <div className="logo">Qashio</div>
+      <nav className="nav">
+        {items.map(A)}
+        <div className="grp">Accounts</div>{accounts.map(A)}
+        <div className="grp">Solutions</div>{solutions.map(A)}
+        <div className="grp">Setup</div>{setup.map(A)}
+      </nav>
+    </aside>
+  );
+}
+
+function MismatchChip(){
+  const diff = Math.abs(RECEIPT_TOTAL - TXN_AMOUNT);
+  const pct = Math.round(diff / TXN_AMOUNT * 100);
+  const title = `Receipt total ${money(RECEIPT_TOTAL)} ${CURRENCY} vs transaction ${money(TXN_AMOUNT)} ${CURRENCY}\nDifference: ${money(diff)} ${CURRENCY} (${pct}%)`;
+  return (
+    <span className="chip chip-warning" style={{cursor:"help"}} title={title}>
+      <i className="ti ti-alert-triangle"></i> Receipt mismatch · {pct}%
+    </span>
+  );
+}
+
+function Field({label,children,help}){
+  return <div className="field"><div className="lbl">{label}</div><div className="val">{children}{help && <div className="help">{help}</div>}</div></div>;
+}
+
+function TransactionDetails(){
+  return (
+    <div className="card" style={{marginBottom:0}}>
+      <div style={{display:"flex",alignItems:"center",gap:12}}>
+        <span className="sec-title">Transaction Details</span>
+        <span className="chip chip-success"><i className="ti ti-check"></i> Success</span>
+      </div>
+      <div style={{marginTop:16,display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
+        <span className="amount">-{money(TXN_AMOUNT)} {CURRENCY}</span>
+        <MismatchChip/>
+      </div>
+      <div className="subhead">LULU HYPERMARKET DSO · 12/05/2026 12:44 PM</div>
+      <hr className="divider"/>
+      <div className="fields">
+        <Field label="Billing Amount">-{money(TXN_AMOUNT)} {CURRENCY}</Field>
+        <Field label="Transaction Type">Purchase</Field>
+        <Field label="User" help="hassan@qashio.com">Hassan Sharif</Field>
+        <Field label="Transaction ID">CTdmvy5myzc6awv4<i className="ti ti-copy copy"></i></Field>
+        <Field label="Merchant Country">United Arab Emirates</Field>
+        <Field label="Card" help="Physical Card - 6169">Hassan | Travel &amp; Expense Card</Field>
+        <Field label="Clearing Status">Cleared</Field>
+        <Field label="VAT">-6.19</Field>
+        <Field label="From/To Company">--</Field>
+      </div>
+    </div>
+  );
+}
+
+function ReceiptsMemo({onOpen}){
+  return (
+    <div className="card" style={{marginBottom:0,height:"100%"}}>
+      <div className="sec-title">Receipts and Memo</div>
+      <div className="lbl" style={{marginTop:18,color:"var(--ink-2)"}}>Receipts</div>
+      <div className="receipt-thumb" style={{marginTop:8}} onClick={onOpen}><i className="ti ti-receipt"></i></div>
+      <div style={{marginTop:22}}><div className="lbl" style={{color:"var(--ink-2)"}}>Memo</div><div style={{marginTop:6}}>Weekly grocery run for the DSO office pantry</div></div>
+      <div style={{marginTop:26}}><span className="lbl" style={{color:"var(--ink-2)"}}>Additional Supporting Documents</span> <i className="ti ti-info-circle" style={{color:"var(--hint)",fontSize:14,verticalAlign:-2}}></i><div style={{marginTop:8,color:"var(--hint)"}}>No supporting documents</div></div>
+    </div>
+  );
+}
+
+function LineItemsSection({lineItems,onOpen}){
+  const [open,setOpen]=useState(true);
+  const hasItems = lineItems.length>0;
+  return (
+    <div className="card" style={{marginTop:22}}>
+      <div className="li-head" onClick={()=>setOpen(o=>!o)}>
+        <span className="sec-title">Line Items</span>
+        <div className="li-actions">
+          <button className="btn btn-primary" onClick={e=>{e.stopPropagation();onOpen();}}><i className="ti ti-plus"></i> Add Line Item</button>
+          <i className={"ti "+(open?"ti-chevron-up":"ti-chevron-down")} style={{color:"var(--ink-2)"}}></i>
+        </div>
+      </div>
+      {open && (!hasItems ? (
+        <React.Fragment>
+          <div className="alert">
+            <div className="ico"><i className="ti ti-list-details"></i></div>
+            <div style={{flex:1}}>
+              <h4>We found line items on your receipt</h4>
+              <p>Create your split in one click — we'll prefill the details, with categories suggested by AI.</p>
+            </div>
+            <button className="btn btn-ghost-gold" onClick={onOpen}><i className="ti ti-sparkles"></i> Review &amp; add line items</button>
+          </div>
+          <div className="li-empty">No line items yet for this transaction.</div>
+        </React.Fragment>
+      ) : (
+        <table>
+          <thead><tr>
+            <th>Item Name <i className="ti ti-chevron-down"></i></th>
+            <th>Amount <i className="ti ti-chevron-down"></i></th>
+            <th>ERP Tax <i className="ti ti-chevron-down"></i></th>
+            <th>ERP Chart of Account <i className="ti ti-chevron-down"></i></th>
+            <th>Expense Category <i className="ti ti-chevron-down"></i></th>
+            <th>Segments</th>
+          </tr></thead>
+          <tbody>
+            {lineItems.map((it,i)=>(
+              <tr key={i}>
+                <td>{it.name}</td>
+                <td className="amt">-{money(it.amount)} {CURRENCY}</td>
+                <td>Standard Rate</td>
+                <td>—</td>
+                <td>{it.cat}</td>
+                <td><span className="seg-chip"><i className="ti ti-users"></i> Sales Department</span><span className="seg-chip"><i className="ti ti-map-pin"></i> Dubai</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </div>
+  );
+}
+
+function ItemCard({item,index,onChange,onRemove}){
+  const isUndef = item.cat==="Undefined" || !item.cat;
+  return (
+    <div className="item-card">
+      <div className="ic-head">
+        <span className="t">{item.name||"New item"}</span>
+        <div style={{display:"flex",gap:14}}><i className="ti ti-trash icbtn" onClick={onRemove}></i><i className="ti ti-chevron-up icbtn"></i></div>
+      </div>
+      <div className="grid2">
+        <div className="fi"><label>Item Name (Required)</label>
+          <input className="ctl filled" value={item.name} onChange={e=>onChange(index,"name",e.target.value)} /></div>
+        <div className="fi">
+          <label>Expense Category (Required)
+            {item.suggested && !isUndef && <span className="chip chip-info"><i className="ti ti-sparkles"></i> AI suggested</span>}
+            {isUndef && <span className="chip chip-warning"><i className="ti ti-alert-triangle"></i> needs category</span>}
+          </label>
+          <select className={"ctl "+(isUndef?"warn":"filled")} value={item.cat} onChange={e=>onChange(index,"cat",e.target.value)}>
+            {CATEGORIES.map(c=><option key={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="fi"><label>Amount (Required)</label>
+          <input className="ctl filled" type="number" step="0.01" value={item.amount} onChange={e=>onChange(index,"amount",e.target.value)} /></div>
+        <div className="fi"><label>ERP Tax</label>
+          <select className="ctl"><option>STANDARDRATE</option><option>ZERORATED</option><option>EXEMPT</option></select></div>
+      </div>
+      <div className="fi" style={{marginTop:16}}><label>ERP Chart Of Accounts</label>
+        <select className="ctl"><option value="">Select</option><option>Vehicle Insurance Exp</option><option>Utilities</option><option>Meals and entertainment</option></select></div>
+      <div className="seg-title">Segments</div>
+      <div className="grid2">
+        <div className="fi"><label>Location</label><select className="ctl"><option>Dubai Office</option><option>Abu Dhabi Office</option></select></div>
+        <div className="fi"><label>Department</label><select className="ctl"><option>Sales Department</option><option>Finance</option><option>Operations</option></select></div>
+      </div>
+    </div>
+  );
+}
+
+function AddLineItemsDrawer({onClose,onSave,toast}){
+  const [working,setWorking]=useState(()=>OCR_ITEMS.map(o=>({...o})));
+  const [confirmOpen,setConfirmOpen]=useState(false);
+  const [thumb,setThumb]=useState(0);
+
+  const sum = working.reduce((a,b)=>a+(parseFloat(b.amount)||0),0);
+  const remaining = TXN_AMOUNT - sum;
+  const remColor = remaining<-0.001?"var(--error)":(Math.abs(remaining)<0.001?"var(--success)":"var(--ink)");
+
+  const update=(i,k,v)=>setWorking(w=>w.map((it,idx)=>idx===i?{...it,[k]:k==="amount"?v:v,...(k==="cat"?{suggested:false}:{})}:it));
+  const addItem=()=>setWorking(w=>[...w,{name:"",amount:0,cat:"Undefined",suggested:false}]);
+  const removeItem=i=>setWorking(w=>w.filter((_,idx)=>idx!==i));
+  const regen=()=>{ setWorking(OCR_ITEMS.map(o=>({...o}))); setConfirmOpen(false); toast("Line items regenerated from receipt."); };
+
+  const save=()=>{
+    const rows = working.filter(it=>(it.name||"").trim() && parseFloat(it.amount));
+    if(!rows.length){ toast("Add at least one item with a name and amount."); return; }
+    if(rows.reduce((a,b)=>a+(parseFloat(b.amount)||0),0) > TXN_AMOUNT + 0.001){
+      toast("Line item amounts exceed the transaction amount — adjust to make the total equal or less."); return; }
+    if(rows.some(it=>it.cat==="Undefined" || !it.cat)){ toast("Select a category for every line item before saving."); return; }
+    onSave(rows.map(r=>({...r,amount:parseFloat(r.amount)})));
+  };
+
+  return (
+    <React.Fragment>
+      <div className="scrim" onClick={onClose}></div>
+      <div className="overlay" role="dialog" aria-label="Add line items">
+        <div className="pane-receipt">
+          <div className="pane-head">Receipts</div>
+          <div className="receipt-stage">
+            <div className="paper-receipt">
+              <div className="r-b">LULU HYPERMARKET</div>
+              <div className="r-c">Dubai Silicon Oasis · TRN 100293326300003</div>
+              <hr/>
+              <div className="r-row"><span>Fresh chicken 1kg</span><span>30.00</span></div>
+              <div className="r-row"><span>Laptop 14"</span><span>70.00</span></div>
+              <hr/>
+              <div className="r-row"><span>VAT 5%</span><span>4.76</span></div>
+              <div className="r-row" style={{fontWeight:700}}><span>TOTAL</span><span>100.00 AED</span></div>
+              <hr/>
+              <div className="r-c">Card 471922******5 · Approved</div>
+            </div>
+          </div>
+          <div className="thumbs">
+            {[0,1].map(i=><div key={i} className={"t"+(thumb===i?" sel":"")} onClick={()=>setThumb(i)}><i className={"ti "+(i===0?"ti-receipt":"ti-plus")}></i></div>)}
+          </div>
+        </div>
+
+        <div className="pane-form">
+          <div className="form-head">
+            <h3>Add Line Items</h3>
+            <div style={{display:"flex",alignItems:"center",gap:18}}>
+              <div className="rem"><div className="k">Remaining Balance</div><div className="v" style={{color:remColor}}>{money(remaining)} {CURRENCY}</div></div>
+              <i className="ti ti-x icbtn" onClick={onClose}></i>
+            </div>
+          </div>
+
+          <div className="form-scroll">
+            <div style={{padding:"14px 24px 0"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,background:"var(--beige-subtle)",border:"1px solid var(--beige-strong)",borderRadius:10,padding:"10px 14px"}}>
+                <span style={{fontSize:13,color:"var(--ink-2)"}}><i className="ti ti-sparkles" style={{color:"var(--gold-dark)",verticalAlign:-2}}></i> Items below are generated from the receipt by AI.</span>
+                <button className="btn btn-outline" style={{padding:"7px 12px"}} onClick={()=>setConfirmOpen(true)}><i className="ti ti-refresh"></i> Generate from receipt</button>
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,fontSize:12.5,color:"var(--warning)"}}>
+                <i className="ti ti-info-circle"></i> Some items couldn't be read clearly — please add them manually.
+              </div>
+            </div>
+            <div style={{padding:"22px 24px 0"}}>
+              {working.map((it,i)=><ItemCard key={i} item={it} index={i} onChange={update} onRemove={()=>removeItem(i)} />)}
+              <button className="add-item" onClick={addItem}>+ Add Item</button>
+            </div>
+          </div>
+
+          <div className="form-foot">
+            <button className="btn btn-outline" onClick={onClose}>Cancel</button>
+            <button className="btn btn-primary" onClick={save}>Save</button>
+          </div>
+        </div>
+      </div>
+
+      {confirmOpen && (
+        <div className="modal-scrim" onClick={()=>setConfirmOpen(false)}>
+          <div className="modal" onClick={e=>e.stopPropagation()}>
+            <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}><i className="ti ti-alert-triangle" style={{color:"var(--warning)",fontSize:22}}></i><span style={{fontSize:17,fontWeight:600}}>Regenerate line items?</span></div>
+            <p style={{color:"var(--ink-2)",margin:"0 0 20px"}}>This will delete your existing line items and recreate them from the receipt. This can't be undone.</p>
+            <div style={{display:"flex",justifyContent:"flex-end",gap:12}}>
+              <button className="btn btn-outline" onClick={()=>setConfirmOpen(false)}>Cancel</button>
+              <button className="btn btn-primary" onClick={regen}>Delete &amp; regenerate</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </React.Fragment>
+  );
+}
+
+function App(){
+  const [lineItems,setLineItems]=useState([]);
+  const [drawerOpen,setDrawerOpen]=useState(false);
+  const [toastMsg,setToastMsg]=useState(null);
+  const toast=msg=>{ setToastMsg(msg); clearTimeout(window.__t); window.__t=setTimeout(()=>setToastMsg(null),2600); };
+
+  const handleSave=rows=>{ setLineItems(rows); setDrawerOpen(false); toast(rows.length+" line items saved."); };
+
+  return (
+    <React.Fragment>
+      <p className="hintbar"><b>React prototype.</b> Click <b>Review &amp; add line items</b> (or <b>+ Add Line Item</b>) to open the prefilled panel. Edit amounts to watch the remaining balance update, set any category to <b>Undefined</b> to see Save blocked, try <b>Generate from receipt</b>, then <b>Save</b> to populate the table (the banner disappears). Hover the <b>Receipt mismatch</b> chip.</p>
+      <div className="app">
+        <Sidebar/>
+        <section className="main">
+          <div className="topbar">
+            <div className="back"><i className="ti ti-arrow-left"></i> Back</div>
+            <div className="icon-btn"><i className="ti ti-refresh"></i></div>
+          </div>
+          <div className="row">
+            <div className="col-left"><TransactionDetails/></div>
+            <div className="col-right"><ReceiptsMemo onOpen={()=>setDrawerOpen(true)}/></div>
+          </div>
+          <LineItemsSection lineItems={lineItems} onOpen={()=>setDrawerOpen(true)} />
+          <div className="card" style={{marginBottom:0}}>
+            <div className="li-head" style={{cursor:"default"}}>
+              <span className="sec-title">Accounting</span>
+              <button className="btn btn-outline"><i className="ti ti-pencil"></i> Edit</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      {drawerOpen && <AddLineItemsDrawer onClose={()=>setDrawerOpen(false)} onSave={handleSave} toast={toast} />}
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
